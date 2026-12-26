@@ -109,20 +109,20 @@ export function makeRelayUrlConfig(fallback = buildTimeRelayUrl) {
 
 export const relayUrlConfig = makeRelayUrlConfig();
 
-function makeHostedAppUrlConfig() {
+function makeHostedAppUrlConfig(fallbackKey: "CLUB_WEB_URL" | "CLUB_HUB_URL") {
   return Config.all({
     hostedAppUrl: Config.String("T3CODE_HOSTED_APP_URL").pipe(Config.withDefault("")),
-    clubHubUrl: Config.String("CLUB_HUB_URL").pipe(Config.withDefault("")),
+    fallback: Config.String(fallbackKey).pipe(Config.withDefault("")),
   }).pipe(
-    Config.mapEffect(({ hostedAppUrl, clubHubUrl }) =>
-      validateHostedAppUrl(hostedAppUrl.trim() || clubHubUrl.trim() || DEFAULT_HOSTED_APP_URL),
+    Config.mapEffect(({ hostedAppUrl, fallback }) =>
+      validateHostedAppUrl(hostedAppUrl.trim() || fallback.trim() || DEFAULT_HOSTED_APP_URL),
     ),
   );
 }
 
-export const hostedAppUrlConfig = makeHostedAppUrlConfig();
+export const hostedAppUrlConfig = makeHostedAppUrlConfig("CLUB_WEB_URL");
 
-export const agentApprovalAppUrlConfig = makeHostedAppUrlConfig();
+export const agentApprovalAppUrlConfig = makeHostedAppUrlConfig("CLUB_HUB_URL");
 
 function validateHostedAppUrl(value: string) {
   try {

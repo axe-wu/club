@@ -492,10 +492,13 @@ describe("headlessRuntime scripts and URL resolution", () => {
         NodePath.join(installDir, bobCfg.dataRel, "userdata", "token-path.txt"),
         "utf8",
       );
-      expect(
-        NodeChildProcess.spawnSync(NodePath.join(installDir, "stop.sh"), { encoding: "utf8" })
-          .status,
-      ).toBe(0);
+      const alias = NodePath.join(tempDir, "alternate name");
+      NodeFS.symlinkSync(installDir, alias, "dir");
+      const stopped = NodeChildProcess.spawnSync(NodePath.join(alias, "stop.sh"), {
+        encoding: "utf8",
+      });
+      expect(stopped.status, stopped.stderr).toBe(0);
+      expect(stopped.stdout).toContain("Stopped PID");
       expect(NodeFS.existsSync(activeTokenPath)).toBe(false);
       const configPath = NodePath.join(installDir, "config.json");
       const validRaw = NodeFS.readFileSync(configPath, "utf8");

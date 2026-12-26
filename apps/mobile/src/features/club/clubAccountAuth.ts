@@ -415,6 +415,7 @@ export interface ClubAccountSkippedRoute {
 }
 
 export interface ClubAccountConnectContext {
+  readonly computerName?: string;
   readonly ownerUserId?: string;
   readonly isSessionCurrent?: () => boolean;
   readonly allowReplaceExistingSameRoute?: boolean;
@@ -512,6 +513,7 @@ export async function syncClubComputersForSession(input: {
         computer.pairingUrl,
         EnvironmentId.make(computer.id),
         {
+          computerName: computer.name,
           ...(input.session.user?.id ? { ownerUserId: input.session.user.id } : {}),
           isSessionCurrent: isCurrent,
           ...(allowReplace ? { allowReplaceExistingSameRoute: true } : {}),

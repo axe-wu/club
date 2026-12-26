@@ -441,6 +441,25 @@ it("preserves in-app thread links through the shared Markdown sanitizer", () => 
   expect(JSON.stringify(tree)).not.toContain("javascript:");
 });
 
+it("makes bare and labeled Club tasks actionable without allowing other app commands", () => {
+  const processor = unified()
+    .use(remarkParse)
+    .use(CHAT_MARKDOWN_REMARK_PLUGINS)
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(CHAT_MARKDOWN_REHYPE_PLUGINS);
+  const tree = processor.runSync(
+    processor.parse(
+      "club://threads/device/task%3A1\n\n[Task](club://threads/device/task%3A1)\n\n[Not a task](club://settings)",
+    ),
+  );
+  for (const paragraph of [tree.children[0], tree.children[2]]) {
+    expect(paragraph).toMatchObject({
+      children: [{ tagName: "a", properties: { href: "t3-thread://v2/device/task:1" } }],
+    });
+  }
+  expect(JSON.stringify(tree)).not.toContain("club://settings");
+});
+
 it("builds the tree rehype-raw builds for markdown without HTML", () => {
   type Node = {
     type: string;

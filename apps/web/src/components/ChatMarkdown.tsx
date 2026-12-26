@@ -1295,8 +1295,9 @@ const CHAT_MARKDOWN_COMPONENTS = {
       const written = hastPlainTextDeep(node);
       // An autolink's text is its own URL, which is no label.
       const label = written && parseThreadLinkHref(written) === null ? written : null;
-      return environmentId ? (
-        <MarkdownThreadLink environmentId={environmentId} link={threadLink} label={label} />
+      const targetEnvironment = threadLink.environmentId ?? environmentId;
+      return targetEnvironment ? (
+        <MarkdownThreadLink environmentId={targetEnvironment} link={threadLink} label={label} />
       ) : (
         <span>{label ?? gt("Thread")}</span>
       );

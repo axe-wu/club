@@ -19,6 +19,7 @@ import {
 } from "@t3tools/shared/devProxy";
 
 import { cliTestFiles } from "../../scripts/lib/cli-test-files";
+import { resolveClubWebUrl } from "@t3tools/shared/url";
 import { loadRepoEnv } from "../../scripts/lib/public-config";
 import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version";
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
@@ -58,7 +59,8 @@ const configuredClubHubUrl = normalizeConfiguredClubHubUrl(
   process.env.CLUB_HUB_URL ?? repoEnv.CLUB_HUB_URL,
 );
 const configuredHostedAppUrl = (() => {
-  const explicitHostedAppUrl = process.env.VITE_HOSTED_APP_URL?.trim();
+  const explicitHostedAppUrl =
+    resolveClubWebUrl(repoEnv.CLUB_WEB_URL) || process.env.VITE_HOSTED_APP_URL?.trim();
   if (explicitHostedAppUrl) {
     return explicitHostedAppUrl;
   }

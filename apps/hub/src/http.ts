@@ -50,6 +50,7 @@ import {
 import { readImageDimensions } from "@t3tools/shared/imageDimensions";
 import { imageMimeType, isSvgAttachment } from "@t3tools/shared/image";
 import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
 import * as Schema from "effect/Schema";
 import { isSqlError } from "effect/sql/SqlError";
 
@@ -218,41 +219,22 @@ function isNodeScopedHttpRoute(method: string | undefined, pathname: string): bo
   return false;
 }
 
-const ENROLL_RATE_WINDOW_MS = 5 * 60 * 1000;
-const ENROLL_RATE_MAX_PER_KEY = 20;
-const ENROLL_RATE_MAX_GLOBAL = 120;
-const ENROLL_RATE_MAX_KEYS = 2048;
+const ATTEMPT_WINDOW_MS = 5 * 60 * 1000;
+const MAX_ATTEMPTS_PER_SOURCE = 20;
+const MAX_ATTEMPTS_GLOBAL = 120;
 
-function createEnrollRateLimiter() {
-  const attemptsByKey = new Map<string, number[]>();
-  let globalAttempts: number[] = [];
-
-  const prune = (timestamps: number[], cutoff: number) => timestamps.filter((ts) => ts > cutoff);
-
-  return (clientKey: string): boolean => {
-    // @effect-diagnostics-next-line globalDate:off -- 匿名接入码消费接口按本地时间窗口限流。
-    const current = Date.now();
-    const cutoff = current - ENROLL_RATE_WINDOW_MS;
-    globalAttempts = prune(globalAttempts, cutoff);
-    const keyAttempts = prune(attemptsByKey.get(clientKey) ?? [], cutoff);
-    if (keyAttempts.length === 0) attemptsByKey.delete(clientKey);
-    else attemptsByKey.set(clientKey, keyAttempts);
-
-    if (
-      globalAttempts.length >= ENROLL_RATE_MAX_GLOBAL ||
-      keyAttempts.length >= ENROLL_RATE_MAX_PER_KEY
-    ) {
-      return false;
+function createAttemptLimiter() {
+  const attempts = new Set<{ source: string; at: number }>();
+  return (source: string) => {
+    // @effect-diagnostics-next-line globalDate:off -- HTTP requests share a rolling window.
+    const at = Date.now();
+    let count = 0;
+    for (const attempt of attempts) {
+      if (attempt.at <= at - ATTEMPT_WINDOW_MS) attempts.delete(attempt);
+      else if (attempt.source === source) count++;
     }
-
-    if (attemptsByKey.size >= ENROLL_RATE_MAX_KEYS && !attemptsByKey.has(clientKey)) {
-      const oldest = attemptsByKey.keys().next().value;
-      if (oldest !== undefined) attemptsByKey.delete(oldest);
-    }
-    globalAttempts.push(current);
-    keyAttempts.push(current);
-    attemptsByKey.set(clientKey, keyAttempts);
-    return true;
+    if (count >= MAX_ATTEMPTS_PER_SOURCE || attempts.size >= MAX_ATTEMPTS_GLOBAL) return;
+    return () => attempts.add({ source, at });
   };
 }
 
@@ -590,9 +572,12 @@ export function createHttpHandler(
 ) {
   const avatarsRoot = resolveBuiltinAvatarsRoot(avatarsDir);
   const headlessRuntimeCache = createHeadlessRuntimeArchiveCache(headlessRuntime?.archivePath);
-  const allowLoginAttempt = createEnrollRateLimiter();
+  const checkLoginFailures = createAttemptLimiter();
+  // Bound expensive password work independently of the proxy's failed sign-ins.
+  const signIns = Semaphore.makeUnsafe(4);
+  let pendingSignIns = 0;
   const decodeLogin = Schema.decodeSync(Schema.fromJsonString(ClubLoginInput));
-  const allowEnrollAttempt = createEnrollRateLimiter();
+  const checkEnrollAttempts = createAttemptLimiter();
 
   const buildRelayResponseHeaders = (
     targetPath: string,
@@ -775,10 +760,27 @@ export function createHttpHandler(
       return { ok: true };
 
     if (method === "POST" && pathname === "/api/hub/auth/login") {
-      if (!allowLoginAttempt(request.socket.remoteAddress ?? "unknown"))
-        throw new HubError({ code: "rate_limited", message: "操作太频繁，请稍后再试" });
       const input = await readBody(request, decodeLogin, 4096);
-      return signIn(input, inviteCode, store, run);
+      const source = request.socket.remoteAddress ?? "unknown";
+      if (pendingSignIns >= MAX_ATTEMPTS_GLOBAL)
+        throw new HubError({ code: "rate_limited", message: "操作太频繁，请稍后再试" });
+      pendingSignIns++;
+      try {
+        await run(signIns.take(1));
+        const recordFailure = checkLoginFailures(source);
+        try {
+          if (!recordFailure)
+            throw new HubError({ code: "rate_limited", message: "操作太频繁，请稍后再试" });
+          return await signIn(input, inviteCode, store, run);
+        } catch (cause) {
+          if (isHubError(cause)) recordFailure?.();
+          throw cause;
+        } finally {
+          await run(signIns.release(1));
+        }
+      } finally {
+        pendingSignIns--;
+      }
     }
 
     if (method === "POST" && pathname === "/api/hub/computers/enroll") {
@@ -787,12 +789,14 @@ export function createHttpHandler(
         (typeof forwardedFor === "string" ? forwardedFor.split(",")[0]?.trim() : undefined) ||
         request.socket.remoteAddress ||
         "unknown";
-      if (!allowEnrollAttempt(clientKey)) {
+      const record = checkEnrollAttempts(clientKey);
+      if (!record) {
         throw new HubError({
           code: "rate_limited",
           message: "请求过于频繁，请稍后重试",
         });
       }
+      record();
       const { code } = await readBody(request, decodeComputerEnroll, 4 * 1024);
       return run(store.consumeComputerEnrollment(code));
     }

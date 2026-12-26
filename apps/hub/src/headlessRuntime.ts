@@ -2,8 +2,11 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import type * as NodeHttp from "node:http";
+import * as NodeURL from "node:url";
 
-export const DEFAULT_HEADLESS_RUNTIME_ARCHIVE_PATH = "/app-headless/club-server.tar.gz";
+export const DEFAULT_HEADLESS_RUNTIME_ARCHIVE_PATH = NodeURL.fileURLToPath(
+  new URL("../dist/club-server.tar.gz", import.meta.url),
+);
 
 export interface HeadlessRuntimeArchive {
   readonly bytes: Buffer;
@@ -152,6 +155,10 @@ function escapePowerShellSingleQuoted(value: string): string {
   return value.replace(/'/g, "''");
 }
 
+// Node 22.13 already imports sqlite, but the database client needs the newer API.
+const nodePreflight =
+  "const [major,minor]=process.versions.node.split('.').map(Number); if (!(major>=24 || major===23 && minor>=11 || major===22 && minor>=16)) process.exit(1); import('node:sqlite').catch(()=>process.exit(1))";
+
 export function renderPosixHeadlessInstallScript(hubBaseUrl: string): string {
   const safeHubUrl = escapePosixSingleQuoted(hubBaseUrl.replace(/\/+$/, ""));
   return `#!/bin/sh
@@ -168,14 +175,6 @@ else
   printf '[club] ERROR: HOME is not set; set CLUB_HEADLESS_DIR explicitly.\\n' >&2
   exit 1
 fi
-RUNTIME_DIR="$INSTALL_DIR/runtime"
-CONFIG_FILE="$INSTALL_DIR/config.json"
-LEGACY_DATA_DIR_FILE="$INSTALL_DIR/data-dir"
-LEGACY_TOKEN_FILE="$INSTALL_DIR/hub-token"
-LEGACY_HUB_URL_FILE="$INSTALL_DIR/hub-url"
-LEGACY_USER_ID_FILE="$INSTALL_DIR/hub-user-id"
-PID_FILE="$INSTALL_DIR/server.pid"
-LOG_FILE="$INSTALL_DIR/server.log"
 CONFIRMED_MARKER=".hub-confirmed"
 CONNECT_WAIT_SECONDS="\${CLUB_HEADLESS_CONNECT_WAIT_SECONDS:-15}"
 case "$CONNECT_WAIT_SECONDS" in
@@ -221,7 +220,7 @@ NODE_BIN="$(command -v node 2>/dev/null || true)"
 NPM_BIN="$(command -v npm 2>/dev/null || true)"
 [ -n "$NPM_BIN" ] || fail "npm is required alongside Node.js."
 
-if ! "$NODE_BIN" -e "import('node:sqlite').then(() => process.exit(0)).catch(() => process.exit(1))" >/dev/null 2>&1; then
+if ! "$NODE_BIN" -e "${nodePreflight}" >/dev/null 2>&1; then
   NODE_VER="$("$NODE_BIN" -v 2>/dev/null || printf unknown)"
   fail "Node.js 22.16+ (with built-in node:sqlite) is required; found $NODE_VER. Upgrade Node.js and re-run this command."
 fi
@@ -303,6 +302,16 @@ process.stdout.write(j.hubUrl + "\\n" + userId + "\\n" + j.dataRel + "\\n" + j.t
 
 umask 077
 mkdir -p "$INSTALL_DIR"
+# Install and restart may use different symlinks for the same directory.
+INSTALL_DIR="$(CDPATH= cd -- "$INSTALL_DIR" && pwd -P)"
+RUNTIME_DIR="$INSTALL_DIR/runtime"
+CONFIG_FILE="$INSTALL_DIR/config.json"
+LEGACY_DATA_DIR_FILE="$INSTALL_DIR/data-dir"
+LEGACY_TOKEN_FILE="$INSTALL_DIR/hub-token"
+LEGACY_HUB_URL_FILE="$INSTALL_DIR/hub-url"
+LEGACY_USER_ID_FILE="$INSTALL_DIR/hub-user-id"
+PID_FILE="$INSTALL_DIR/server.pid"
+LOG_FILE="$INSTALL_DIR/server.log"
 
 HAS_VALID_CONFIG=0
 PREV_USER_ID=""
@@ -501,7 +510,7 @@ printf '%s' "$NODE_BIN" > "$INSTALL_DIR/node-bin"
 cat > "$INSTALL_DIR/start.sh" <<'EOF'
 #!/bin/sh
 set -eu
-INSTALL_DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+INSTALL_DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd -P)"
 NODE_BIN="$(tr -d '\r\n' < "$INSTALL_DIR/node-bin" 2>/dev/null || true)"
 if [ -z "$NODE_BIN" ] || [ ! -x "$NODE_BIN" ]; then
   NODE_BIN="$(command -v node)"
@@ -597,7 +606,7 @@ chmod 700 "$INSTALL_DIR/start.sh"
 cat > "$INSTALL_DIR/stop.sh" <<'EOF'
 #!/bin/sh
 set -eu
-INSTALL_DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+INSTALL_DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd -P)"
 PID_FILE="$INSTALL_DIR/server.pid"
 if [ ! -f "$PID_FILE" ]; then
   printf '[club] Not running.\n'
@@ -614,7 +623,7 @@ esac
 if kill -0 "$PID" 2>/dev/null; then
   CMD=""
   if [ -r "/proc/$PID/cmdline" ]; then
-    CMD="$(tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)"
+    CMD="$(tr '\\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null || true)"
   elif command -v ps >/dev/null 2>&1; then
     CMD="$(ps -p "$PID" -o args= 2>/dev/null || true)"
   fi
@@ -638,7 +647,7 @@ chmod 700 "$INSTALL_DIR/stop.sh"
 cat > "$INSTALL_DIR/restart.sh" <<'EOF'
 #!/bin/sh
 set -eu
-INSTALL_DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd)"
+INSTALL_DIR="$(CDPATH= cd -- "$(dirname "$0")" && pwd -P)"
 PID_FILE="$INSTALL_DIR/server.pid"
 LOG_FILE="$INSTALL_DIR/server.log"
 "$INSTALL_DIR/stop.sh" >/dev/null 2>&1 || true
@@ -1028,7 +1037,7 @@ if (-not (Get-Command tar -ErrorAction SilentlyContinue)) {
   Fail 'tar is required to unpack the Club headless runtime.'
 }
 
-& $NodeExe -e "import('node:sqlite').then(() => process.exit(0)).catch(() => process.exit(1))" *> $null
+& $NodeExe -e "${nodePreflight}" *> $null
 if ($LASTEXITCODE -ne 0) {
   $NodeVer = (& $NodeExe -v)
   Fail "Node.js 22.16+ (with built-in node:sqlite) is required; found $NodeVer. Upgrade Node.js and re-run this command."

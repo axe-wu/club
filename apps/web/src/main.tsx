@@ -1,3 +1,4 @@
+import { configureThreadLinks } from "@t3tools/shared/threadLinks";
 import React from "react";
 import ReactDOM from "react-dom/client";
 
@@ -15,6 +16,7 @@ import { chunkLoadState, handleChunkLoadErrors } from "./lib/chunkReloadGuard";
 
 const clerkPublishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 
+configureThreadLinks(import.meta.env.VITE_HOSTED_APP_URL);
 handleChunkLoadErrors();
 
 let applicationPromise: Promise<React.ReactNode> | undefined;

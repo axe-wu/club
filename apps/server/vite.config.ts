@@ -18,7 +18,8 @@ import {
 
 export { shouldBundleCliDependency };
 
-const repoEnv = loadRepoEnv();
+// A distributable runtime must not inherit client configuration from the builder's .env.
+const repoEnv = process.env.CLUB_HEADLESS_BUILD === "1" ? {} : loadRepoEnv();
 const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
 // The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
 const buildVersion =

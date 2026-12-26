@@ -1,3 +1,4 @@
+import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 import { assert, it } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
@@ -42,7 +43,14 @@ it.effect("rejects malformed or insecure hosted app URLs", () =>
 it.effect("uses the Club hosted URL and preserves the configured base path", () =>
   Effect.gen(function* () {
     const staging = "https://staging.example.test/club";
-    assert.equal(yield* hostedAppUrlConfig.pipe(provideEnv({})), "https://club.example.test");
+    assert.equal(
+      yield* hostedAppUrlConfig.pipe(provideEnv({ CLUB_HUB_URL: staging })),
+      DEFAULT_HOSTED_APP_URL,
+    );
+    assert.equal(
+      yield* hostedAppUrlConfig.pipe(provideEnv({ CLUB_WEB_URL: staging + "/" })),
+      staging,
+    );
     assert.equal(
       yield* agentApprovalAppUrlConfig.pipe(provideEnv({ CLUB_HUB_URL: staging + "/" })),
       staging,

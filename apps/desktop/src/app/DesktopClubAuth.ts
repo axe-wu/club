@@ -9,6 +9,7 @@ import {
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as FiberHandle from "effect/FiberHandle";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -82,12 +83,15 @@ export const make = Effect.gen(function* () {
   const storage = yield* ElectronSafeStorage.ElectronSafeStorage;
   const config = yield* resolveClubHubRuntimeConfig();
   const mutex = yield* Semaphore.make(1);
+  const expiry = yield* FiberHandle.make<void>();
   const listeners = new Set<(session: DesktopClubAuthSession) => void>();
   const sessionPath = env.path.join(env.stateDir, "club-session.bin");
   const ownerPath = env.path.join(env.stateDir, "club-owner.json");
   const { hubUrl } = config;
   let active: HubDevSessionResult | undefined;
   let restored = false;
+  const remaining = (session: HubDevSessionResult) =>
+    Date.parse(session.expiresAt) - clock.currentTimeMillisUnsafe();
   const view = (): DesktopClubAuthSession => {
     if (!hubUrl) return { status: "local" };
     return active
@@ -110,8 +114,29 @@ export const make = Effect.gen(function* () {
     return session;
   });
   const forget = Effect.gen(function* () {
-    yield* fs.remove(sessionPath, { force: true }).pipe(Effect.ignore);
+    if (env.isPackaged) yield* fs.remove(sessionPath, { force: true }).pipe(Effect.ignore);
     return yield* publish(undefined);
+  });
+  const expireIfNeeded = Effect.gen(function* () {
+    if (active && !(remaining(active) > 0)) yield* forget;
+  });
+  const activate = Effect.fn("DesktopClubAuth.activate")(function* (session: HubDevSessionResult) {
+    if (!(remaining(session) > 0)) return yield* forget;
+    const state = yield* publish(session);
+    yield* FiberHandle.run(
+      expiry,
+      Effect.gen(function* () {
+        // The wall clock can move backwards while a laptop is asleep.
+        let delay = remaining(session);
+        while (delay > 0) {
+          yield* Effect.sleep(delay);
+          if (active !== session) return;
+          delay = remaining(session);
+        }
+        yield* mutex.withPermits(1)(expireIfNeeded);
+      }),
+    );
+    return state;
   });
   const request = (path: string, init: RequestInit) =>
     Effect.tryPromise({
@@ -125,14 +150,15 @@ export const make = Effect.gen(function* () {
     });
   const revoke = (token: string) =>
     request("logout", { method: "POST", headers: { authorization: "Bearer " + token } });
+  const rejected = (token: string) =>
+    request("me", { headers: { authorization: "Bearer " + token } }).pipe(
+      Effect.map((response) => response.status === 401 || response.status === 403),
+      Effect.orElseSucceed(() => false),
+    );
   const getSession = mutex.withPermits(1)(
     Effect.gen(function* () {
-      if (!hubUrl || !env.isPackaged) return view();
-      if (restored) {
-        if (active && Date.parse(active.expiresAt) <= clock.currentTimeMillisUnsafe())
-          return yield* forget;
-        return view();
-      }
+      yield* expireIfNeeded;
+      if (!hubUrl || !env.isPackaged || restored) return view();
       restored = true;
       const saved = yield* fs
         .readFile(sessionPath)
@@ -144,21 +170,18 @@ export const make = Effect.gen(function* () {
       if (
         Option.isNone(saved) ||
         saved.value.hubUrl !== hubUrl ||
-        Date.parse(saved.value.session.expiresAt) <= clock.currentTimeMillisUnsafe()
+        !(remaining(saved.value.session) > 0)
       )
         return view();
       const session = saved.value.session;
-      const check = yield* request("me", {
-        headers: { authorization: "Bearer " + session.token },
-      }).pipe(Effect.option);
-      if (Option.isSome(check) && (check.value.status === 401 || check.value.status === 403))
-        return yield* forget;
-      return yield* publish(session);
+      if (yield* rejected(session.token)) return yield* forget;
+      return yield* activate(session);
     }),
   );
   const beginLogin = (input: ClubLoginInput) =>
     mutex.withPermits(1)(
       Effect.gen(function* () {
+        yield* expireIfNeeded;
         if (!hubUrl || active) return view();
         const response = yield* request("auth/login", {
           method: "POST",
@@ -200,7 +223,7 @@ export const make = Effect.gen(function* () {
             Effect.ignore,
           );
         }
-        return yield* publish(session);
+        return yield* activate(session);
       }).pipe(
         Effect.orElseSucceed((): DesktopClubAuthSession => ({
           status: "signed-out",
@@ -210,27 +233,34 @@ export const make = Effect.gen(function* () {
     );
   const logout = mutex.withPermits(1)(
     Effect.gen(function* () {
+      yield* expireIfNeeded;
       if (!active) return view();
       const response = yield* revoke(active.token).pipe(Effect.option);
       if (Option.isNone(response) || (!response.value.ok && response.value.status !== 401)) {
         return { ...view(), error: "未能退出登录，请重试" };
       }
+      yield* FiberHandle.clear(expiry);
       return yield* forget;
     }),
   );
-  const exchangeHubToken = Effect.fn("DesktopClubAuth.exchangeHubToken")(function* (
-    input: HubTokenInput,
-  ) {
-    if (
-      !active ||
-      !hubUrl ||
-      input.resource !== config.hubResource ||
-      (input.scope && input.scope !== config.hubScope) ||
-      Date.parse(active.expiresAt) <= clock.currentTimeMillisUnsafe()
-    )
-      return yield* new DesktopClubAuthError({ code: "login_required" });
-    return active.token;
-  });
+  const exchangeHubToken = (input: HubTokenInput) =>
+    mutex.withPermits(1)(
+      Effect.gen(function* () {
+        yield* expireIfNeeded;
+        if (
+          !active ||
+          !hubUrl ||
+          input.resource !== config.hubResource ||
+          (input.scope && input.scope !== config.hubScope)
+        )
+          return yield* new DesktopClubAuthError({ code: "login_required" });
+        if (input.forceRefresh && (yield* rejected(active.token))) {
+          yield* forget;
+          return yield* new DesktopClubAuthError({ code: "login_required" });
+        }
+        return active.token;
+      }),
+    );
   return DesktopClubAuth.of({
     getSession,
     beginLogin,
@@ -243,13 +273,16 @@ export const make = Effect.gen(function* () {
           Effect.map((token): ClubToolHostResult => ({ status: "hub_token", token })),
           Effect.orElseSucceed(() => unavailable),
         );
-      return Effect.sync((): ClubToolHostResult => {
-        if (hubUrl && (!active || Date.parse(active.expiresAt) <= clock.currentTimeMillisUnsafe()))
-          return unavailable;
-        return action.kind === "dm_task_owner_session"
-          ? { status: "approved", ownerSession: active?.user.id ?? "local" }
-          : { status: "approved" };
-      });
+      return mutex.withPermits(1)(
+        expireIfNeeded.pipe(
+          Effect.map((): ClubToolHostResult => {
+            if (hubUrl && !active) return unavailable;
+            return action.kind === "dm_task_owner_session"
+              ? { status: "approved", ownerSession: active?.user.id ?? "local" }
+              : { status: "approved" };
+          }),
+        ),
+      );
     }),
     subscribe: Effect.fn("DesktopClubAuth.subscribe")((listener) =>
       Effect.acquireRelease(

@@ -70,14 +70,18 @@ describe("DesktopEnvironment", () => {
       );
       const production = yield* makeEnvironment();
 
-      assert.equal(development.stateDir, "/Users/alice/.club/dev");
-      assert.equal(production.stateDir, "/Users/alice/.club/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.club-community/dev");
+      assert.equal(production.stateDir, "/Users/alice/.club-community/userdata");
       assert.isTrue(Option.isNone(production.userDataDirOverride));
 
       const isolated = yield* makeEnvironment(
         {},
-        { T3CODE_DESKTOP_USER_DATA_DIR: "  /tmp/isolated-user-data  " },
+        {
+          T3CODE_HOME: "/tmp/club/personal",
+          T3CODE_DESKTOP_USER_DATA_DIR: "  /tmp/isolated-user-data  ",
+        },
       );
+      assert.equal(isolated.stateDir, "/tmp/club/personal/userdata");
       assert.deepEqual(isolated.userDataDirOverride, Option.some("/tmp/isolated-user-data"));
     }),
   );

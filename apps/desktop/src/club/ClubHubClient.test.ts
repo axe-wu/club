@@ -16,6 +16,10 @@ import {
   type HubServerFrame,
 } from "@t3tools/contracts";
 import { it } from "@effect/vitest";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
+import * as Path from "effect/Path";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -24,6 +28,9 @@ import * as TestClock from "effect/testing/TestClock";
 import { expect, vi } from "vite-plus/test";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as DesktopClubAuth from "../app/DesktopClubAuth.ts";
+import { ElectronSafeStorage } from "../electron/ElectronSafeStorage.ts";
+import { ElectronWindow } from "../electron/ElectronWindow.ts";
 import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import * as ElectronPowerSaveBlocker from "../electron/ElectronPowerSaveBlocker.ts";
 import * as Client from "./ClubHubClient.ts";
@@ -1316,6 +1323,62 @@ it.live("协议 5：已结束任务房省略游标、继承成员按父群补全
       );
     }),
   ),
+);
+
+it.effect("expires a source session even when idle and accepts another sign-in", () =>
+  Effect.gen(function* () {
+    const stateDir = yield* acquireTempDir("club-login-");
+    const hubUrl = "https://chat.example.org";
+    const path = yield* Path.Path;
+    const auth = yield* DesktopClubAuth.make.pipe(
+      Effect.provideService(DesktopEnvironment.DesktopEnvironment, {
+        path,
+        stateDir,
+        isPackaged: false,
+      } as DesktopEnvironment.DesktopEnvironment["Service"]),
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.mock(ElectronSafeStorage)({}),
+          Layer.mock(ElectronWindow)({ currentMainOrFirst: Effect.succeedNone }),
+          ConfigProvider.layer(ConfigProvider.fromEnv({ env: { CLUB_HUB_URL: hubUrl } })),
+        ),
+      ),
+    );
+    const credentials = { username: "river", password: "test-only" };
+    const clock = yield* Clock.Clock;
+    const states: string[] = [];
+    yield* auth.subscribe(({ status }) => states.push(status));
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () => {
+      const now = clock.currentTimeMillisUnsafe();
+      return jsonResponse({
+        token: "test-session",
+        user: {
+          id: "user",
+          name: "River",
+          account: "river",
+          avatarUrl: null,
+          createdAt: DateTime.formatIso(DateTime.makeUnsafe(now)),
+        },
+        expiresAt: DateTime.formatIso(DateTime.makeUnsafe(now + 60_000)),
+      });
+    });
+    try {
+      expect((yield* auth.beginLogin(credentials)).status).toBe("authenticated");
+      yield* TestClock.adjust(60_001);
+      expect(states).toEqual(["signed-out", "authenticated", "signed-out"]);
+      expect((yield* auth.getSession).status).toBe("signed-out");
+      expect((yield* auth.beginLogin(credentials)).status).toBe("authenticated");
+      expect(request).toHaveBeenCalledTimes(2);
+      const refresh = auth.exchangeHubToken!({ resource: hubUrl + "/api/hub", forceRefresh: true });
+      request.mockRejectedValueOnce(new TypeError("offline"));
+      expect(yield* refresh).toBe("test-session");
+      request.mockResolvedValueOnce(jsonResponse({}, 401));
+      expect(yield* Effect.isFailure(refresh)).toBe(true);
+      expect((yield* auth.getSession).status).toBe("signed-out");
+    } finally {
+      request.mockRestore();
+    }
+  }).pipe(Effect.provide(NodeServices.layer)),
 );
 
 it.live("layerDesktop 在 Hub 会话活跃期持有 prevent-app-suspension 并在断开或唤醒时正确响应", () =>

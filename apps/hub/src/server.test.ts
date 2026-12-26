@@ -83,6 +83,42 @@ const makeAttachmentForm = (
 };
 
 describe("Auth & Security", () => {
+  it("lets a team register and sign in behind one proxy while retaining failed attempts", async () => {
+    const inviteCode = NodeCrypto.randomUUID();
+    await withHub(
+      false,
+      async ({ origin }) => {
+        const client = hubClient(origin);
+        const route = "/api/hub/auth/login";
+        const accounts = Array.from({ length: 22 }, (_, i) => ({
+          username: "member" + i,
+          password: NodeCrypto.randomUUID(),
+        }));
+        const registered = await Promise.all(
+          accounts.map(async (credentials) =>
+            expectJson(
+              await client.post(route, { ...credentials, inviteCode }),
+              HubDevSessionResult,
+            ),
+          ),
+        );
+        const phone = await expectJson(
+          await client.post(route, accounts[21]!),
+          HubDevSessionResult,
+        );
+        expect(phone.user.id).toBe(registered[21]!.user.id);
+        const invalid = {
+          username: "newmember",
+          password: NodeCrypto.randomUUID(),
+          inviteCode: "invalid",
+        };
+        for (let i = 0; i < 20; i++) await expectStatus(client.post(route, invalid), 403);
+        await expectStatus(client.post(route, invalid), 429);
+      },
+      { inviteCode },
+    );
+  });
+
   it("requires an invitation, never overwrites an account, and signs out only this device", async () => {
     const inviteCode = NodeCrypto.randomUUID();
     const login = { username: "river", password: NodeCrypto.randomUUID() };

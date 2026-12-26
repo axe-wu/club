@@ -53,7 +53,8 @@ import { environmentCatalog } from "../../connection/catalog";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { workspaceConnections } from "../../state/workspace";
 vi.mock("./clubHubEnvironment", () => ({
-  getActiveClubHubUrl: () => process.env.EXPO_PUBLIC_CLUB_HUB_URL ?? "https://staging.example.test/club",
+  getActiveClubHubUrl: () =>
+    process.env.EXPO_PUBLIC_CLUB_HUB_URL ?? "https://staging.example.test/club",
   isClubHubEnvironmentLoaded: () => true,
   ensureClubHubEnvironmentLoaded: async () => "production",
   clubStorageScope: "test",
@@ -895,9 +896,7 @@ describe("createClubAccountAutoConnectCoordinator", () => {
       expect(retrySignOut.clearedEnvironments).toBe(true);
       expect(catalogRoutes.get("mac-race")?.has("https://mac-race.example.com")).toBe(false);
       expect(await getManagedRoutesSnapshotForTest()).toEqual([]);
-      expect(vi.mocked(SecureStore.deleteItemAsync)).toHaveBeenCalledWith(
-        "club.test.last-user.v1",
-      );
+      expect(vi.mocked(SecureStore.deleteItemAsync)).toHaveBeenCalledWith("club.test.last-user.v1");
     } finally {
       unsubscribe();
     }
@@ -934,6 +933,29 @@ describe("createClubAccountAutoConnectCoordinator", () => {
       "club.test.session.v1",
       JSON.stringify(newSession),
     );
+  });
+
+  it("does not reopen the previous account's relink prompt after signing out during sync", async () => {
+    setClubSessionForTest(SESSION);
+    const confirm = vi.fn();
+    const alert = vi.fn();
+    await runInteractiveClubComputerSync({
+      refreshComputers: async () => {
+        setClubSessionForTest(null);
+        return {
+          connected: 0,
+          total: 1,
+          skippedExistingSameRoutes: [
+            { environmentId: "old", routeBaseUrl: "https://machine.example.org" },
+          ],
+          error: null,
+        };
+      },
+      confirm,
+      alert,
+    });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it("P0/P1(界面升级入口): 确认范围严格绑定首次命中路由(不扩大到新增电脑)，旧桌面仍低权限时不误报已升级", async () => {
@@ -1186,9 +1208,7 @@ describe("createClubAccountAutoConnectCoordinator", () => {
     process.env.EXPO_PUBLIC_CLUB_HUB_URL = "https://club.example.test/club";
     try {
       expect(
-        isMismatchedClubHubRelayUrl(
-          "https://staging.example.test/club/api/hub/relay/ff226188/",
-        ),
+        isMismatchedClubHubRelayUrl("https://staging.example.test/club/api/hub/relay/ff226188/"),
       ).toBe(true);
       expect(
         isMismatchedClubHubRelayUrl("https://club.example.test/club/api/hub/relay/ff226188/"),

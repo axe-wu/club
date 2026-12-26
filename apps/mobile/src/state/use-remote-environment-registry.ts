@@ -54,7 +54,12 @@ export interface PairingOutcome {
   readonly error: string | null;
 }
 
-const requests = new Map<symbol, string>();
+interface PairingConfirmation {
+  readonly code: string;
+  readonly computerName: string | undefined;
+  readonly dismiss: () => void;
+}
+const requests = new Set<PairingConfirmation>();
 const requestListeners = new Set<() => void>();
 function subscribePairing(listener: () => void) {
   requestListeners.add(listener);
@@ -70,7 +75,11 @@ export function usePairingConfirmation() {
 export async function pairEnvironment(
   pairingUrl: string,
   expectedEnvironmentId?: EnvironmentId,
-  options?: { readonly clubHubRelay?: boolean },
+  options?: {
+    readonly clubHubRelay?: boolean;
+    readonly computerName?: string | undefined;
+    readonly isCurrent?: () => boolean;
+  },
 ): Promise<PairingOutcome> {
   const exchange = () =>
     runAtomCommand(
@@ -83,7 +92,10 @@ export async function pairEnvironment(
       },
       { reportFailure: false },
     );
-  const pending = Symbol();
+  let pending: PairingConfirmation | undefined;
+  const dismiss = () => {
+    if (pending && requests.delete(pending)) for (const listener of requestListeners) listener();
+  };
   const deadline = Date.now() + 120_000;
   const attempt = async () => {
     for (;;) {
@@ -100,16 +112,17 @@ export async function pairEnvironment(
         Date.now() >= deadline
       )
         return failure;
-      if (!requests.has(pending)) {
-        requests.set(pending, failure.verificationCode);
+      if (options?.isCurrent?.() === false) return failure;
+      if (!pending) {
+        pending = { code: failure.verificationCode, computerName: options?.computerName, dismiss };
+        requests.add(pending);
         for (const listener of requestListeners) listener();
       }
       await new Promise<void>((resolve) => setTimeout(resolve, 1800));
+      if (options?.isCurrent?.() === false) return failure;
     }
   };
-  const error = await attempt().finally(() => {
-    if (requests.delete(pending)) for (const listener of requestListeners) listener();
-  });
+  const error = await attempt().finally(dismiss);
   if (error === null) return { ok: true, error: null };
   const message = errorDisplayMessage(error, m) ?? m(msg("Failed to pair with the environment."));
   if (

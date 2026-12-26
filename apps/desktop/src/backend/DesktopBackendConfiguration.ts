@@ -89,6 +89,7 @@ const DESKTOP_BACKEND_ENV_NAMES = [
 // Windows forwards these variables into WSL only through WSLENV.
 const WSL_FORWARDED_ENV_NAMES = [
   "CLUB_HUB_URL",
+  "CLUB_WEB_URL",
   "CLUB_HUB_TOKEN",
   "CLUB_HUB_RESOURCE",
   "CLUB_HUB_REQUIRED_SCOPE",

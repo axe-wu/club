@@ -36,7 +36,11 @@ import {
   normalizeMarkdownLinkDestination,
 } from "./markdownLinks.ts";
 import { isWindowsAbsolutePath } from "./path.ts";
-import { normalizeLegacyThreadHref, THREAD_LINK_PROTOCOL } from "./threadLinks.ts";
+import {
+  bareClubThreadLinks,
+  normalizeLegacyThreadHref,
+  THREAD_LINK_PROTOCOL,
+} from "./threadLinks.ts";
 
 export { remarkEnableOrderedListNumbers } from "./markdownOrderedListNumbers.ts";
 
@@ -259,7 +263,7 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS: PluggableList = [
   remarkGfm,
   remarkEndAutolinksAtScriptPunctuation,
   remarkKeepAutolinkSuffixes,
-  remarkLinkAbsoluteFilePaths,
+  remarkLinkFilesAndThreads,
   remarkKeepWindowsPaths,
   remarkGithubAlerts,
   remarkKeepOrderedListNumbers,
@@ -277,7 +281,7 @@ export const CHAT_MARKDOWN_REMARK_PLUGINS_WITH_BREAKS: PluggableList = [
   remarkEndAutolinksAtScriptPunctuation,
   remarkKeepAutolinkSuffixes,
   remarkKeepLeadingWhitespace,
-  remarkLinkAbsoluteFilePaths,
+  remarkLinkFilesAndThreads,
   remarkKeepWindowsPaths,
   remarkGithubAlerts,
   remarkKeepOrderedListNumbers,
@@ -680,7 +684,7 @@ function remarkEndAutolinksAtScriptPunctuation(this: Processor): Transformer<Roo
   };
 }
 
-function remarkLinkAbsoluteFilePaths(): Transformer<Root> {
+function remarkLinkFilesAndThreads(): Transformer<Root> {
   return (tree) => {
     // Raw `<a>` tags are sibling html nodes, so text inside one is not under a link node.
     let rawAnchorDepth = 0;
@@ -699,7 +703,12 @@ function remarkLinkAbsoluteFilePaths(): Transformer<Root> {
         }
         const parts: PhrasingContent[] = [];
         let offset = 0;
-        for (const { index, path } of absoluteFilePathMatches(child.value)) {
+        const destinations = absoluteFilePathMatches(child.value);
+        for (const { index, href } of bareClubThreadLinks(child.value)) {
+          destinations.push({ index, path: href });
+        }
+        if (destinations.length > 1) destinations.sort((a, b) => a.index - b.index);
+        for (const { index, path } of destinations) {
           if (index > offset) parts.push({ type: "text", value: child.value.slice(offset, index) });
           parts.push({ type: "link", url: path, children: [{ type: "text", value: path }] });
           offset = index + path.length;

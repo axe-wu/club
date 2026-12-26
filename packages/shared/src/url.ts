@@ -1,3 +1,5 @@
+import { isLocalLoopbackHost, normalizeHostname } from "./hostClassification.ts";
+
 // `URL.parse` and `URL.canParse` are missing before Safari 17/18, and client code ships unpolyfilled.
 export function parseUrl(value: string, base?: string): URL | null {
   try {
@@ -5,6 +7,31 @@ export function parseUrl(value: string, base?: string): URL | null {
   } catch {
     return null;
   }
+}
+
+export function clubWebBase(raw?: string): string | null {
+  if (!raw?.trim()) return null;
+  const url = parseUrl(raw.trim());
+  if (
+    !url ||
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    isLocalLoopbackHost(url.hostname) ||
+    normalizeHostname(url.hostname).endsWith(".localhost")
+  )
+    return null;
+  return url.href.replace(/\/+$/, "");
+}
+
+export function resolveClubWebUrl(raw?: string): string {
+  if (!raw?.trim()) return "";
+  const base = clubWebBase(raw);
+  if (!base)
+    throw new Error("CLUB_WEB_URL must be an HTTPS website reachable from your other devices.");
+  return base;
 }
 
 export type InlineTextSegment =

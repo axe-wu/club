@@ -1,3 +1,5 @@
+import { autolinkClubThreads, parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+import { useOpenLinkedThread } from "../threads/useOpenLinkedThread";
 import { HistoryControl } from "../../components/ui/HistoryControl";
 import { resolveClubHubAgentThread } from "@t3tools/client-runtime/club-hub-tasks";
 import { canViewTaskAgentFullSession } from "@t3tools/client-runtime/club-task-presentation";
@@ -429,6 +431,7 @@ function ClubHubRoomScreenBody(props: ClubHubRoomRouteProps) {
   const goBackToWorkspace = useWorkspaceBackNavigation();
   const selectDetail = useSelectWorkspaceDetail();
   const openPullRequest = useOpenPullRequest();
+  const openLinkedThread = useOpenLinkedThread();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- 离开群聊页（含左滑返回）时平滑收起键盘
   useEffect(() => navigation.addListener("beforeRemove", () => Keyboard.dismiss()), [navigation]);
   const palette = useClubMobilePalette();
@@ -1993,6 +1996,15 @@ function ClubHubRoomScreenBody(props: ClubHubRoomRouteProps) {
 
   const openHubLink = (href: string) => {
     if (isHubMentionHref(href)) return;
+    const link = parseThreadLinkHref(href);
+    if (link) {
+      if (link.environmentId && readableEnvironments.has(link.environmentId)) {
+        openLinkedThread({ environmentId: link.environmentId, threadId: link.threadId });
+      } else {
+        Dialog.alert(gt("Thread unavailable"));
+      }
+      return;
+    }
     if (sourceControlClients.parseChangeRequestUrl(href) !== null) {
       void openPullRequest(href);
       return;
@@ -2041,11 +2053,11 @@ function ClubHubRoomScreenBody(props: ClubHubRoomRouteProps) {
   // 已落库正文按内容缓存 @ 链接解析结果；流式正文每次都在变，不进缓存。
   const renderHubMarkdown = (text: string, userMessage = false, streaming = false) => (
     <ClubStandaloneMarkdownContent
-      markdown={
+      markdown={autolinkClubThreads(
         streaming
           ? linkHubMentionsInMarkdown(text, mentionNames)
-          : linkHubMentionsInMarkdownCached(text, mentionNames)
-      }
+          : linkHubMentionsInMarkdownCached(text, mentionNames),
+      )}
       onLinkPress={openHubLink}
       linkCustomization={mentionLinkCustomization}
       userMessage={userMessage}

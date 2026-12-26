@@ -142,8 +142,8 @@ function HostedPromptLinkLanding({
   const m = useMessages();
   const summary = summarize(appPath, m);
   const [remember, setRemember] = useState(false);
-  const deepLink = promptLinkDeepLink(appPath);
   const onPhone = /android|iphone|ipad/i.test(navigator.userAgent);
+  const deepLink = promptLinkDeepLink(appPath, "club");
   const autoOpenedRef = useRef(false);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- redirects window.location to the app deep link once when the user chose to always open in the app
