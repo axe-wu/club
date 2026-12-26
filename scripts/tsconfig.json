@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "types": ["node"],
+    "lib": ["ESNext", "esnext.disposable"]
+  },
+  "include": [
+    "**/*.ts",
+    "../apps/server/src/persistence/ClubMigrations.ts",
+    "../apps/server/src/persistence/ClubMigrations/*.ts",
+    "../apps/server/src/persistence/Migrations/083_CommandReadIndexes.ts",
+    "../apps/server/src/persistence/migrationHistory.ts"
+  ],
+  "exclude": ["../apps/server/src/persistence/ClubMigrations/*.test.ts"]
+}

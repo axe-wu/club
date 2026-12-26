@@ -1,0 +1,28 @@
+# Expo artifacts
+.expo/
+.eas/
+
+# Build outputs
+android/
+ios/
+dist/
+web-build/
+
+# Test files
+**/*.test.ts
+**/*.test.tsx
+
+# Docs
+*.md
+
+# Local env
+.env
+.env.local
+.env*.local
+
+# TypeScript
+*.tsbuildinfo
+
+# 原生库版本由清单和校验值固定，下载产物不改变指纹。
+modules/t3-terminal/Vendor/libghostty/GhosttyKit.xcframework/**/libghostty-fat.a
+modules/t3-terminal/Vendor/**/.native-artifact-*/**

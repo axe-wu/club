@@ -1,0 +1,156 @@
+import { useLocale, useMessages } from "gt-react";
+import { useState } from "react";
+import type { MessageResolver } from "../../i18n/messages";
+import {
+  computeStableMessagesTimelineRows,
+  handoffRunsSignature,
+  type MessagesTimelineRowsInput,
+  sameRowsInput,
+  deriveMessagesTimelineRowsWithState,
+  type StableMessagesTimelineRowsState,
+  type MessagesTimelineRow,
+} from "./MessagesTimeline.logic";
+import { type HandoffTimelineRun } from "./V2LifecycleRow";
+
+const EMPTY_TIMELINE_RUNS: ReadonlyArray<HandoffTimelineRun> = [];
+
+function createHandoffRunsProjector() {
+  let source: ReadonlyArray<HandoffTimelineRun> | null = null;
+  let signature = "";
+  let value: ReadonlyArray<HandoffTimelineRun> = EMPTY_TIMELINE_RUNS;
+  return (runs: ReadonlyArray<HandoffTimelineRun>): ReadonlyArray<HandoffTimelineRun> => {
+    if (source === runs) return value;
+    const nextSignature = handoffRunsSignature(runs);
+    if (nextSignature !== signature) {
+      signature = nextSignature;
+      value = runs.map((run) => ({
+        id: run.id,
+        ordinal: run.ordinal,
+        providerInstanceId: run.providerInstanceId,
+        modelSelection: run.modelSelection,
+      }));
+    }
+    source = runs;
+    return value;
+  };
+}
+
+export function useStableHandoffRuns(
+  runs: ReadonlyArray<HandoffTimelineRun>,
+): ReadonlyArray<HandoffTimelineRun> {
+  const [project] = useState(createHandoffRunsProjector);
+  return project(runs);
+}
+
+interface TimelineRowsEntry {
+  readonly identity: string;
+  readonly locale: string;
+  readonly projection: ReturnType<typeof deriveMessagesTimelineRowsWithState>;
+}
+
+function createRowsProjector() {
+  let current: TimelineRowsEntry | undefined;
+  // Retain derived rows only while their exact timelineEntries array stays alive.
+  const cachedByEntries = new WeakMap<
+    MessagesTimelineRowsInput["timelineEntries"],
+    TimelineRowsEntry
+  >();
+  return (
+    identity: string,
+    locale: string,
+    input: MessagesTimelineRowsInput,
+    resolve: MessageResolver,
+  ) => {
+    if (current?.identity !== identity) {
+      if (current && current.projection.input.timelineEntries.length > 0) {
+        cachedByEntries.set(current.projection.input.timelineEntries, current);
+      }
+      current = cachedByEntries.get(input.timelineEntries);
+    }
+    const previous =
+      current?.identity === identity && current.locale === locale ? current.projection : null;
+    if (previous && sameRowsInput(previous.input, input)) return previous.rows;
+    const projection = deriveMessagesTimelineRowsWithState(input, previous, resolve);
+    current = { identity, locale, projection };
+    return projection.rows;
+  };
+}
+
+/**
+ * Rows derived from the previous projection of the same list, so a streamed
+ * text update patches its message rows instead of deriving every row again.
+ */
+export function useIncrementalTimelineRows(
+  identity: string,
+  input: MessagesTimelineRowsInput,
+): MessagesTimelineRow[] {
+  // Keyed on the locale: without a GTProvider, useMessages() returns a new function every render.
+  const locale = useLocale();
+  const resolve = useMessages();
+  const [project] = useState(createRowsProjector);
+  return project(identity, locale, input, resolve);
+}
+
+export interface StableRowsHookState {
+  readonly identity: string;
+  readonly source: MessagesTimelineRow[] | null;
+  readonly stable: StableMessagesTimelineRowsState;
+}
+
+export function nextStableRowsState(
+  state: StableRowsHookState,
+  rows: MessagesTimelineRow[],
+  identity: string,
+): StableRowsHookState {
+  if (state.identity === identity && state.source === rows) return state;
+  const stable = computeStableMessagesTimelineRows(
+    rows,
+    state.identity === identity ? state.stable : { byId: new Map(), result: [] },
+  );
+  // 若行内容与顺序未变化，直接返回原 state 引用，避免调用方传入新数组/装饰行时在渲染期反复触发 setState。
+  if (state.identity === identity && stable === state.stable) return state;
+  return { identity, source: rows, stable };
+}
+
+function createStableRowsProjector() {
+  let currentIdentity = "";
+  let currentSource: MessagesTimelineRow[] | null = null;
+  let currentStable: StableMessagesTimelineRowsState = { byId: new Map(), result: [] };
+  const cachedBySource = new WeakMap<
+    MessagesTimelineRow[],
+    { readonly identity: string; readonly stable: StableMessagesTimelineRowsState }
+  >();
+  return (rows: MessagesTimelineRow[], identity: string): MessagesTimelineRow[] => {
+    if (currentIdentity === identity && currentSource === rows) {
+      return currentStable.result;
+    }
+    if (currentIdentity !== identity) {
+      if (currentSource && currentSource.length > 0) {
+        cachedBySource.set(currentSource, { identity: currentIdentity, stable: currentStable });
+      }
+      const restored = cachedBySource.get(rows);
+      if (restored && restored.identity === identity) {
+        currentIdentity = identity;
+        currentSource = rows;
+        currentStable = restored.stable;
+        return currentStable.result;
+      }
+    }
+    const stable = computeStableMessagesTimelineRows(
+      rows,
+      currentIdentity === identity ? currentStable : { byId: new Map(), result: [] },
+    );
+    currentIdentity = identity;
+    currentSource = rows;
+    currentStable = stable;
+    return stable.result;
+  };
+}
+
+export function useStableRows(
+  rows: MessagesTimelineRow[],
+  identity: string,
+): MessagesTimelineRow[] {
+  const [project] = useState(createStableRowsProjector);
+  return project(rows, identity);
+}

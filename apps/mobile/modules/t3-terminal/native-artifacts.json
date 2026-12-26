@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "source": {
+    "repository": "pingdotgg/t3code",
+    "commit": "a21b43fc70fe1c835dc817cb0281befbea95a58c"
+  },
+  "artifacts": [
+    {
+      "path": "Vendor/libghostty/GhosttyKit.xcframework/ios-arm64/libghostty-fat.a",
+      "sizeBytes": 24833280,
+      "sha256": "24ddcf576ed4d474e86161939de33361519494cad5a2e758dd3df47c12dd2b74"
+    },
+    {
+      "path": "Vendor/libghostty/GhosttyKit.xcframework/ios-arm64-simulator/libghostty-fat.a",
+      "sizeBytes": 24655744,
+      "sha256": "cd428245bc7d9dc821df5fd013dfbf49674b8b280f744e902c1654709d731b85"
+    }
+  ]
+}

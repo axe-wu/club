@@ -1,0 +1,14 @@
+Club
+
+An independently maintained edition based on T3 Code
+https://github.com/pingdotgg/t3code
+
+Copyright (c) 2026 T3 Tools Inc.
+Copyright (c) 2026 axe-wu
+
+The MIT notice is included in LICENSE. Third-party software, fonts and other
+materials retain their own licenses. The applications include dependency
+notices generated from third-party-licenses.config.json and third-party-licenses/.
+See also apps/web/public/avatars/v1/manifest.json for DiceBear attribution,
+apps/web/src/assets/opensi-fonts/ for font notices and
+apps/mobile/modules/t3-terminal/THIRD_PARTY_NOTICES.md for terminal components.

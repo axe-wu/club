@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+diagnostics="$(mktemp)"
+trap 'rm -f "$diagnostics"' EXIT
+for attempt in 1 2 3; do
+  if /usr/bin/codesign "$@" 2>"$diagnostics"; then
+    cat "$diagnostics" >&2
+    exit 0
+  else
+    status=$?
+  fi
+  if [[ "$attempt" == 3 ]] || ! grep -Eq 'A timestamp was expected but was not found|The timestamp service is not available' "$diagnostics"; then
+    cat "$diagnostics" >&2
+    exit "$status"
+  fi
+  printf 'Retrying Apple timestamp after codesign attempt %s\n' "$attempt" >&2
+  sleep "$attempt"
+done

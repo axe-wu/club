@@ -1,0 +1,135 @@
+diff --git a/out/targets/nsis/NsisTarget.js b/out/targets/nsis/NsisTarget.js
+index 8a3462b185b078a260483635e6d774e2ece6e269..105778c145ab63a26444179215c643a7f22148a0 100644
+--- a/out/targets/nsis/NsisTarget.js
++++ b/out/targets/nsis/NsisTarget.js
+@@ -366,7 +366,9 @@ class NsisTarget extends core_1.Target {
+         await this.executeMakensis(defines, commands, sharedHeader + (await this.computeFinalScript(script, false, archs)));
+         // http://forums.winamp.com/showthread.php?p=3078545
+         // TODO: remove workaround when wine is fully upgraded to 11
+-        if ((0, macosVersion_1.isMacOsCatalina)()) {
++        // T3 Code builds Windows installers on Linux without wine; read the
++        // uninstaller out of the stub the way macOS hosts already do.
++        if ((0, macosVersion_1.isMacOsCatalina)() || process.platform === "linux") {
+             try {
+                 await nsisUtil_1.UninstallerReader.exec(installerPath, uninstallerPath);
+             }
+diff --git a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
+--- a/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
++++ b/templates/nsis/include/allowOnlyOneInstallerInstance.nsh
+@@ -103,6 +103,9 @@
+ !macroend
+
+ !macro _CHECK_APP_RUNNING
++  Var /GLOBAL appRunningMessage
++  Var /GLOBAL appClosingMessage
++  Var /GLOBAL appCannotBeClosedMessage
+   ${GetProcessInfo} 0 $pid $1 $2 $3 $4
+   ${if} $3 != "${APP_EXECUTABLE_FILENAME}"
+     ${if} ${isUpdated}
+@@ -112,17 +115,23 @@
+
+     !insertmacro FIND_PROCESS "${APP_EXECUTABLE_FILENAME}" $R0
+     ${if} $R0 == 0
++      StrCpy $appRunningMessage "$(appRunning)"
++      StrCpy $appClosingMessage "$(appClosing)"
++      StrCpy $appCannotBeClosedMessage "$(appCannotBeClosed)"
++      !ifmacrodef customAppRunningMessages
++        !insertmacro customAppRunningMessages
++      !endif
+       ${if} ${isUpdated}
+         # allow app to exit without explicit kill
+         Sleep 1000
+         Goto doStopProcess
+       ${endIf}
+-      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$(appRunning)" /SD IDOK IDOK doStopProcess
++      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "$appRunningMessage" /SD IDOK IDOK doStopProcess
+       Quit
+
+       doStopProcess:
+
+-      DetailPrint "$(appClosing)"
++      DetailPrint "$appClosingMessage"
+
+       !insertmacro KILL_PROCESS "${APP_EXECUTABLE_FILENAME}" 0
+       # to ensure that files are not "in-use"
+@@ -153,7 +162,7 @@
+         # App likely running with elevated permissions.
+         # Ask user to close it manually
+         ${if} $R1 > 1
+-          MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(appCannotBeClosed)" /SD IDCANCEL IDRETRY loop
++          MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$appCannotBeClosedMessage" /SD IDCANCEL IDRETRY loop
+           Quit
+         ${else}
+           Goto loop
+diff --git a/templates/nsis/assistedInstaller.nsh b/templates/nsis/assistedInstaller.nsh
+--- a/templates/nsis/assistedInstaller.nsh
++++ b/templates/nsis/assistedInstaller.nsh
+@@ -23,18 +23,30 @@
+     !include StrContains.nsh
+ 
+     !insertmacro skipPageIfUpdated
++    !ifmacrodef customDirectoryLeave
++      !define MUI_PAGE_CUSTOMFUNCTION_LEAVE _customDirectoryLeave
++    !endif
+     !insertmacro MUI_PAGE_DIRECTORY
++    !ifmacrodef customDirectoryLeave
++      Function _customDirectoryLeave
++        !insertmacro customDirectoryLeave
++      FunctionEnd
++    !endif
+ 
+     # pageDirectory leave doesn't work (it seems because $INSTDIR is set after custom leave function)
+     # so, we use instfiles pre
+     !define MUI_PAGE_CUSTOMFUNCTION_PRE instFilesPre
+ 
+     # sanitize the MUI_PAGE_DIRECTORY result to make sure it has a application name sub-folder
+     Function instFilesPre
+-      ${StrContains} $0 "${APP_FILENAME}" $INSTDIR
+-      ${If} $0 == ""
+-        StrCpy $INSTDIR "$INSTDIR\${APP_FILENAME}"
+-      ${endIf}
++      !ifmacrodef customInstFilesPre
++        !insertmacro customInstFilesPre
++      !else
++        ${StrContains} $0 "${APP_FILENAME}" $INSTDIR
++        ${If} $0 == ""
++          StrCpy $INSTDIR "$INSTDIR\${APP_FILENAME}"
++        ${endIf}
++      !endif
+     FunctionEnd
+   !endif
+ 
+diff --git a/templates/nsis/installer.nsi b/templates/nsis/installer.nsi
+--- a/templates/nsis/installer.nsi
++++ b/templates/nsis/installer.nsi
+@@ -49,13 +49,13 @@
+ Function .onInit
+   Call setInstallSectionSpaceRequired
+ 
+-  SetOutPath $INSTDIR
+-  ${LogSet} on
+-
+   !ifmacrodef preInit
+     !insertmacro preInit
+   !endif
+ 
++  SetOutPath $INSTDIR
++  ${LogSet} on
++
+   !ifdef DISPLAY_LANG_SELECTOR
+     !insertmacro MUI_LANGDLL_DISPLAY
+   !endif
+diff --git a/templates/nsis/uninstaller.nsh b/templates/nsis/uninstaller.nsh
+--- a/templates/nsis/uninstaller.nsh
++++ b/templates/nsis/uninstaller.nsh
+@@ -15,6 +15,10 @@
+     SetSilent silent
+   ${EndIf}
+   
++  !ifmacrodef customUnPreInit
++    !insertmacro customUnPreInit
++  !endif
++
+   ${If} ${Silent}
+     call un.checkAppRunning
+   ${else}

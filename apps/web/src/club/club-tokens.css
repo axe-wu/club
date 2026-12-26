@@ -1,0 +1,26 @@
+/* Club 布局尺寸；颜色与字体由 T3 Appearance 统一提供。
+   皮肤色板定义在 packages/shared/src/clubSkins.ts（桌面与移动端共用）：命名皮肤经
+   applyThemePalette 写入 --app-theme-* 与 --club-skin-*（列表栏、状态、气泡等 Club 专属角色）；
+   默认皮肤不写 --club-skin-*，club-shell.css 中各 var() 的回退值即默认皮肤。 */
+:root {
+  --club-rail-width: 52px;
+  --club-rail-control-size: 36px;
+  --club-sidebar-control-size: 32px;
+  --club-icon-size: 18px;
+  --club-frame-inset: 4px;
+  --club-font-size-small: 0.8125rem;
+  --club-chat-font-default:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB",
+    "Noto Sans SC", "Segoe UI", sans-serif;
+  --club-search-inset: 10px;
+  --club-search-icon-size: 14px;
+  --club-search-gap: 8px;
+  --club-radius-chip: 4px;
+  --club-radius-control: 8px;
+  --club-radius-row: 12px;
+  --club-radius-surface: 12px;
+  --club-radius-panel: 20px;
+  --club-radius-pill: 9999px;
+  --club-content-inset: 20px;
+  --club-composer-inline-inset: 28px;
+}

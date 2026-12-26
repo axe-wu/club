@@ -1,0 +1,59 @@
+/* OpenSI Serif (prose) & OpenSI Mono (code) — SIL OFL 1.1. */
+@font-face {
+  font-family: "OpenSI Serif";
+  src: url("../assets/opensi-fonts/Serif/OpenSI Serif - Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OpenSI Serif";
+  src: url("../assets/opensi-fonts/Serif/OpenSI Serif - Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OpenSI Serif";
+  src: url("../assets/opensi-fonts/Serif/OpenSI Serif - Semibold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OpenSI Mono";
+  src: url("../assets/opensi-fonts/Mono/OpenSI Mono - Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "OpenSI Mono";
+  src: url("../assets/opensi-fonts/Mono/OpenSI Mono - Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+/* Metric-calibrated local fallbacks reduce FOUT line-wrap shifts while webfonts swap in. */
+@font-face {
+  font-family: "OpenSI Serif Fallback";
+  src: local("Georgia"), local("Times New Roman");
+  size-adjust: 100%;
+  ascent-override: 94%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "OpenSI Mono Fallback";
+  src: local("SF Mono"), local("Menlo"), local("Consolas");
+  size-adjust: 98%;
+  ascent-override: 92%;
+  descent-override: 24%;
+  line-gap-override: 0%;
+}
