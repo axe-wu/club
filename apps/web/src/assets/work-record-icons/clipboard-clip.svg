@@ -1,0 +1,17 @@
+<svg data-start="0.07083" style="transform: translate(0.00%, 0.94%) scale(0.97)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="0.940" stroke-linecap="round" stroke-linejoin="round">
+  <g>
+    <animateTransform attributeName="transform" type="translate" dur="0.99167s" repeatCount="1" keyTimes="0;0.221;0.257;0.357;1" values="0 0;0 0;0 .4;0 0;0 0" calcMode="spline" keySplines="0 0 1 1;.15 .75 .25 1;.37 0 .63 1;0 0 1 1"/>
+    <path d="M5.5 2.5L4 2.5C3.172 2.5 2.5 3.172 2.5 4L2.5 13C2.5 13.828 3.172 14.5 4 14.5L12 14.5C12.828 14.5 13.5 13.828 13.5 13L13.5 4C13.5 3.172 12.828 2.5 12 2.5L10.5 2.5">
+    </path>
+  </g>
+  <g>
+    <animateTransform attributeName="transform" type="translate" dur="0.99167s" repeatCount="1" keyTimes="0;0.089;0.179;0.236;0.336;1" values="0 0;0 0;0 -.7;0 .7;0 0;0 0" calcMode="spline" keySplines="0 0 1 1;.37 0 .63 1;.6 0 .9 .4;.15 .75 .25 1;0 0 1 1"/>
+    <path d="M5.5 1.5L10.5 1.5L10.5 3.5L5.5 3.5L5.5 1.5Z">
+    </path>
+  </g>
+  <path d="M5.5 9.5L7 11L10.5 7.5" visibility="hidden" pathLength="1">
+    <animate attributeName="stroke-dasharray" dur="0.99167s" repeatCount="1" keyTimes="0;0.293;0.35;0.45;0.75;0.864;0.865;1" values="0 2;0 2;.3 2;1.05 2;1.05 2;.05 2;0 2;0 2" calcMode="spline" keySplines="0 0 1 1;.37 0 .63 1;.15 .75 .25 1;0 0 1 1;.6 0 .9 .4;0 0 1 1;0 0 1 1"/>
+    <animate attributeName="stroke-dashoffset" dur="0.99167s" repeatCount="1" keyTimes="0;0.293;0.35;0.45;0.75;0.864;0.865;1" values="0;0;0;0;0;-1;0;0" calcMode="spline" keySplines="0 0 1 1;.37 0 .63 1;.15 .75 .25 1;0 0 1 1;.6 0 .9 .4;0 0 1 1;0 0 1 1"/>
+    <animate attributeName="visibility" calcMode="discrete" dur="0.99167s" repeatCount="1" keyTimes="0;0.293;0.864" values="hidden;visible;hidden"/>
+  </path>
+</svg>

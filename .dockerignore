@@ -1,0 +1,15 @@
+.git
+**/.env*
+**/node_modules
+**/.git
+**/.t3
+**/.expo
+**/dist
+**/dist-electron
+**/.electron-runtime
+**/target
+**/*.log
+**/*.tsbuildinfo
+apps/mobile/ios
+apps/mobile/android
+apps/mobile/modules/t3-terminal/Vendor/libghostty/**/*.a

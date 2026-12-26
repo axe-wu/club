@@ -1,0 +1,27 @@
+<svg data-start="0.07556" style="transform: translate(0.00%, 0.81%) scale(0.96)" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="0.870" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M8 2.5L13 2.5C13.828 2.5 14.5 3.172 14.5 4L14.5 5C14.5 5.276 14.276 5.5 14 5.5L14 5.5C13.724 5.5 13.5 5.724 13.5 6L13.5 13C13.5 13.276 13.276 13.5 13 13.5L3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 6C2.5 5.724 2.276 5.5 2 5.5L2 5.5C1.724 5.5 1.5 5.276 1.5 5L1.5 4C1.5 3.172 2.172 2.5 3 2.5L8 2.5Z">
+    <animate attributeName="visibility" calcMode="discrete" dur="1.20889s" repeatCount="1" keyTimes="0;0.078;0.731" values="visible;hidden;visible"/>
+  </path>
+  <path d="M2.5 5.5L13.5 5.5">
+    <animate attributeName="visibility" calcMode="discrete" dur="1.20889s" repeatCount="1" keyTimes="0;0.078;0.731" values="visible;hidden;visible"/>
+  </path>
+  <path d="M8 2.5L13 2.5C13.828 2.5 14.5 3.172 14.5 4L14.5 5C14.5 5.276 14.276 5.5 14 5.5L2 5.5C1.724 5.5 1.5 5.276 1.5 5L1.5 4C1.5 3.172 2.172 2.5 3 2.5L8 2.5Z" visibility="hidden">
+    <animateTransform attributeName="transform" type="translate" dur="1.20889s" repeatCount="1" keyTimes="0;0.094;0.231;0.5;0.619;0.688;1" values="0 0;0 0;0 -7.2;0 -7.2;0 .4;0 0;0 0" calcMode="spline" keySplines="0 0 1 1;.6 0 .25 1;0 0 1 1;.6 0 .9 .4;.37 0 .63 1;0 0 1 1"/>
+    <animate attributeName="visibility" calcMode="discrete" dur="1.20889s" repeatCount="1" keyTimes="0;0.078;0.731" values="hidden;visible;hidden"/>
+  </path>
+  <g>
+    <animateTransform attributeName="transform" type="translate" dur="1.20889s" repeatCount="1" keyTimes="0;0.612;0.638;0.719;1" values="0 0;0 0;0 .5;0 0;0 0" calcMode="spline" keySplines="0 0 1 1;.15 .75 .25 1;.37 0 .63 1;0 0 1 1"/>
+    <path d="M13.5 5.5L13.5 13C13.5 13.276 13.276 13.5 13 13.5C10 13.5 6 13.5 3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 5.5" visibility="hidden">
+      <animate attributeName="d" dur="1.20889s" repeatCount="1" keyTimes="0;0.35;0.375;0.444;0.488;1" values="M13.5 5.5L13.5 13C13.5 13.276 13.276 13.5 13 13.5C10 13.5 6 13.5 3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 5.5;M13.5 5.5L13.5 13C13.5 13.276 13.276 13.5 13 13.5C10 13.5 6 13.5 3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 5.5;M13.5 5.5L13.5 13C13.5 13.276 13.276 13.5 13 13.5C10 14.3 6 14.3 3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 5.5;M13.5 5.5L13.5 13C13.5 13.276 13.276 13.5 13 13.5C10 13.35 6 13.35 3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 5.5;M13.5 5.5L13.5 13C13.5 13.276 13.276 13.5 13 13.5C10 13.5 6 13.5 3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 5.5;M13.5 5.5L13.5 13C13.5 13.276 13.276 13.5 13 13.5C10 13.5 6 13.5 3 13.5C2.724 13.5 2.5 13.276 2.5 13L2.5 5.5" calcMode="spline" keySplines="0 0 1 1;.15 .75 .25 1;.37 0 .63 1;.37 0 .63 1;0 0 1 1"/>
+      <animate attributeName="visibility" calcMode="discrete" dur="1.20889s" repeatCount="1" keyTimes="0;0.078;0.731" values="hidden;visible;hidden"/>
+    </path>
+    <path d="M5.5 -5L10.5 -5L10.5 -1L5.5 -1Z" visibility="hidden">
+      <animate attributeName="d" dur="1.20889s" repeatCount="1" keyTimes="0;0.219;0.356;0.375;0.425;0.475;0.612;0.7;1" values="M5.5 -5L10.5 -5L10.5 -1L5.5 -1Z;M5.5 -5L10.5 -5L10.5 -1L5.5 -1Z;M5.5 8.5L10.5 8.5L10.5 12.5L5.5 12.5Z;M5.1 9L10.9 9L10.9 12.5L5.1 12.5Z;M5.5 7.6L10.5 7.6L10.5 11.6L5.5 11.6Z;M5.5 8.5L10.5 8.5L10.5 12.5L5.5 12.5Z;M5.5 8.5L10.5 8.5L10.5 12.5L5.5 12.5Z;M6.5 8.5L9.5 8.5L9.5 8.5L6.5 8.5Z;M6.5 8.5L9.5 8.5L9.5 8.5L6.5 8.5Z" calcMode="spline" keySplines="0 0 1 1;.6 0 .9 .4;.15 .75 .25 1;.37 0 .63 1;.6 0 .9 .4;0 0 1 1;.6 0 .25 1;0 0 1 1"/>
+      <animate attributeName="visibility" calcMode="discrete" dur="1.20889s" repeatCount="1" keyTimes="0;0.219;0.731" values="hidden;visible;hidden"/>
+    </path>
+  </g>
+  <path d="M6.5 8.5L9.5 8.5">
+    <animate attributeName="d" dur="1.20889s" repeatCount="1" keyTimes="0;0.078;0.131;0.725;0.731;1" values="M6.5 8.5L9.5 8.5;M6.5 8.5L9.5 8.5;M7.99 8.5L8.01 8.5;M7.99 8.5L8.01 8.5;M6.5 8.5L9.5 8.5;M6.5 8.5L9.5 8.5" calcMode="spline" keySplines="0 0 1 1;.6 0 .9 .4;0 0 1 1;0 0 1 1;0 0 1 1"/>
+    <animate attributeName="visibility" calcMode="discrete" dur="1.20889s" repeatCount="1" keyTimes="0;0.131;0.731" values="visible;hidden;visible"/>
+  </path>
+</svg>

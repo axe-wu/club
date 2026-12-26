@@ -1,0 +1,14 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": [
+          "EXAMPLETEAM.dev.club.ios",
+          "EXAMPLETEAM.dev.club.ios.preview",
+          "EXAMPLETEAM.dev.club.ios.dev"
+        ],
+        "components": [{ "/": "/threads/*" }]
+      }
+    ]
+  }
+}
