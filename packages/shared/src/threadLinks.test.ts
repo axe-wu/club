@@ -4,6 +4,8 @@ import { mFallback } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
 import {
+  autolinkClubThreads,
+  configureThreadLinks,
   formatHostedThreadLink,
   formatThreadLink,
   guessThreadLinkRef,
@@ -12,6 +14,7 @@ import {
   threadLinkCandidates,
   threadLinkRefs,
 } from "./threadLinks.ts";
+import { resolveClubWebUrl } from "./url.ts";
 import { relabelThreadLinks } from "./threadLinksCopy.ts";
 
 const ref = (environmentId: string, threadId = "chat-1") => ({
@@ -213,28 +216,62 @@ describe("thread links", () => {
   });
 });
 
+it("accepts only a non-loopback HTTPS web base without credentials, query or fragment", () => {
+  expect(resolveClubWebUrl(undefined)).toBe("");
+  expect(resolveClubWebUrl(" https://APP.example.org/club/ ")).toBe("https://app.example.org/club");
+  for (const base of [
+    "http://127.0.0.1:3773",
+    "https://localhost",
+    "https://127.0.0.2",
+    "https://localhost.",
+    "https://user@app.example.org",
+    "https://app.example.org/?query",
+    "https://app.example.org/#fragment",
+  ]) {
+    expect(() => resolveClubWebUrl(base)).toThrow("CLUB_WEB_URL");
+  }
+});
+
 describe("hosted thread links", () => {
+  it("autolinks a pasted Club task without rewriting code or the target of another link", () => {
+    const url = "club://threads/e/room%3A1";
+    const literal = [
+      "`" + url + "`",
+      "[label](" + url + ")",
+      "https://example.org/?next=" + url,
+      url + "?extra=yes",
+    ].join(" ");
+    expect(autolinkClubThreads(url + " and " + url + ". " + literal)).toBe(
+      "<" + url + "> and <" + url + ">. " + literal,
+    );
+  });
+
   it("escapes every id character a sentence or path could claim, and reads it back", () => {
     const thread = ref("env.1", "thread:delegated/mcp%3A1.");
     const link = hostedThreadLink(thread);
-    expect(link).toBe("https://club.example.test/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");
+    expect(link).toBe("club://threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E");
     expect(parseThreadLinkHref(link)).toEqual(thread);
     expect(threadLinkRefs("[old](t3://thread/there/thread:mcp:1)", local)).toEqual([
       ref("there", "thread:mcp:1"),
     ]);
-    const deployed = hostedThreadLink(thread, "https://club.example.test/club/");
-    expect(parseThreadLinkHref(deployed)).toEqual(thread);
-    expect(threadLinkRefs(`[task](${deployed})`, local)).toEqual(threadLinkRefs(link, local));
-
-    const staged = hostedThreadLink(thread, "https://staging.example.test/club/");
-    expect(staged).toBe(
-      "https://staging.example.test/club/threads/env%2E1/thread%3Adelegated%2Fmcp%253A1%2E",
-    );
-    expect(parseThreadLinkHref(staged)).toEqual(thread);
-    expect(threadLinkRefs("See " + staged, local)).toEqual([
-      thread,
-      ref("env.1", "thread:delegated/mcp:1."),
-    ]);
+    expect(threadLinkRefs(link, local)).toEqual([thread, ref("env.1", "thread:delegated/mcp:1.")]);
+    expect(hostedThreadLink(thread, "http://127.0.0.1:3773")).toBe(link);
+    const origin = "https://club.example.test/club/";
+    const deployed = hostedThreadLink(thread, origin);
+    expect(parseThreadLinkHref(deployed)).toBeNull();
+    configureThreadLinks(origin);
+    try {
+      expect(hostedThreadLink(thread)).toBe(deployed);
+      expect(parseThreadLinkHref(deployed)).toEqual(thread);
+      expect(parseThreadLinkHref(link)).toEqual(thread);
+      expect(threadLinkRefs(`[task](${deployed})`, local)).toEqual(threadLinkRefs(link, local));
+      expect(parseThreadLinkHref(deployed.replace("/club/", "/other/"))).toBeNull();
+      expect(
+        parseThreadLinkHref(deployed.replace("example.test", "example.test.invalid")),
+      ).toBeNull();
+    } finally {
+      configureThreadLinks();
+    }
     expect(hostedThreadLink(thread, "https://preview.t3.codes/")).toMatch(
       /^https:\/\/preview\.t3\.codes\/threads\//,
     );
@@ -253,9 +290,9 @@ describe("hosted thread links", () => {
 
   it("writes a copied link a reader can follow, labeled when it has a title", () => {
     expect(formatHostedThreadLink(ref("e", "t1"), "Fix [ci]")).toBe(
-      "[Fix ci](https://club.example.test/threads/e/t1)",
+      "[Fix ci](club://threads/e/t1)",
     );
-    expect(formatHostedThreadLink(ref("e", "t1"), " ")).toBe("https://club.example.test/threads/e/t1");
+    expect(formatHostedThreadLink(ref("e", "t1"), " ")).toBe("club://threads/e/t1");
   });
 
   it("titles hosted links in every Markdown form and writes them as v2 links", () => {

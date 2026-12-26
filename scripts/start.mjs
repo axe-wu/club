@@ -24,7 +24,7 @@ function run(command, args, quiet = false) {
     env,
     stdio: quiet ? ["inherit", "pipe", "pipe"] : "inherit",
     maxBuffer: 32 * 1024 * 1024,
-    shell: windows,
+    shell: windows && command !== process.execPath,
   });
   if (child.error) throw child.error;
   if (child.status !== 0) {
@@ -69,6 +69,8 @@ function pnpm(...args) {
   else run("npx", ["--yes", manifest.packageManager, ...args], quiet);
 }
 const hub = local.CLUB_HUB_URL?.trim() || "";
+const { resolveClubWebUrl } = await import("../packages/shared/src/url.ts");
+const web = service ? "" : resolveClubWebUrl(local.CLUB_WEB_URL);
 if (!service && hub) {
   const url = URL.parse(hub);
   if (
@@ -96,26 +98,23 @@ for (const key of Object.keys(env)) {
   )
     delete env[key];
 }
-env.T3CODE_HOME = NodePath.resolve(
-  local.CLUB_HOME ||
-    process.env.CLUB_HOME ||
-    NodePath.join(
-      NodeOS.homedir(),
-      ".club-community",
-      hub ? fingerprint(hub.replace(/\/+$/, "")).slice(0, 16) : "local",
-    ),
-);
-env.T3CODE_DESKTOP_USER_DATA_DIR = NodePath.join(env.T3CODE_HOME, "browser");
+if (!service) {
+  const { resolveClubHome } = await import("./lib/club-home.ts");
+  const home = local.CLUB_HOME?.trim() || process.env.CLUB_HOME?.trim();
+  env.T3CODE_HOME = resolveClubHome(home, hub);
+  env.T3CODE_DESKTOP_USER_DATA_DIR = NodePath.join(env.T3CODE_HOME, "browser");
+}
 env.T3CODE_DEV_SEED = "0";
 env.T3CODE_TELEMETRY_ENABLED = "false";
 env.CLUB_HUB_URL = hub;
+env.CLUB_WEB_URL = web;
 const lock = fingerprint(
   NodeFS.readFileSync("pnpm-lock.yaml", "utf8"),
   process.version,
   platform,
   arch,
 );
-const marker = service ? "node_modules/.club-hub-install" : "node_modules/.club-install";
+const marker = service ? "node_modules/.club-hub-runtime-install" : "node_modules/.club-install";
 if (
   !NodeFS.existsSync(marker) ||
   NodeFS.readFileSync(marker, "utf8") !== lock ||
@@ -123,7 +122,7 @@ if (
 ) {
   console.log("Installing Club dependencies…");
   const packages = service
-    ? ["@t3tools/hub..."]
+    ? ["@t3tools/hub...", "t3..."]
     : ["@t3tools/desktop...", "t3...", "@t3tools/scripts..."];
   pnpm(
     ...["club-workspace", ...packages].flatMap((name) => ["--filter", name]),
@@ -132,6 +131,9 @@ if (
   );
   NodeFS.writeFileSync(marker, lock);
 }
+const revision =
+  NodeChildProcess.spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim() ??
+  "";
 if (service) {
   if (!NodeFS.existsSync("apps/hub/.env")) {
     console.error(
@@ -139,12 +141,23 @@ if (service) {
     );
     process.exit(1);
   }
+  const config = NodeUtil.parseEnv(NodeFS.readFileSync("apps/hub/.env", "utf8"));
+  const stamp = "node_modules/.club-headless-build";
+  const build = fingerprint(lock, revision);
+  if (
+    !config.HUB_HEADLESS_RUNTIME_ARCHIVE?.trim() &&
+    (!NodeFS.existsSync("apps/hub/dist/club-server.tar.gz") ||
+      !NodeFS.existsSync(stamp) ||
+      NodeFS.readFileSync(stamp, "utf8") !== build ||
+      process.argv.includes("--rebuild"))
+  ) {
+    console.log("Building the Club runtime for remote machines…");
+    run(process.execPath, ["scripts/build-headless-runtime.mjs"], true);
+    NodeFS.writeFileSync(stamp, build);
+  }
   run(process.execPath, ["--env-file=apps/hub/.env", "apps/hub/src/bin.ts"]);
 } else {
-  const revision =
-    NodeChildProcess.spawnSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).stdout?.trim() ??
-    "";
-  const build = fingerprint(lock, revision, hub);
+  const build = fingerprint(lock, revision, hub, web);
   const stamp = "node_modules/.club-build";
   if (
     !NodeFS.existsSync(stamp) ||

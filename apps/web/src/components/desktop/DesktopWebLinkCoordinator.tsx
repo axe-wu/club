@@ -15,6 +15,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { openFileInPreview, openUrlInPreview } from "../../browser/openFileInPreview";
 import { isPreviewAvailableFor } from "../../browser/previewRuntime";
+import { configuredHostedAppUrl } from "../../hostedPairing";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -163,7 +164,7 @@ export function DesktopWebLinkCoordinator() {
 
   const openLink = useEffectEvent(async (url: string) => {
     if (readPairingAppLink(url) !== null) return;
-    const appPath = promptLinkAppPath(url);
+    const appPath = promptLinkAppPath(url, configuredHostedAppUrl());
     if (appPath !== null) {
       await router.navigate({ href: appPath });
       return;

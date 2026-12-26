@@ -20,7 +20,8 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import { pipe } from "effect/Function";
-import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
+import { configureThreadLinks } from "@t3tools/shared/threadLinks";
+import Constants from "expo-constants";
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
@@ -147,8 +148,10 @@ function getAppStateFromPath(path: string, options: Parameters<typeof getStateFr
 
 const createAppUrl = (path: string) => Linking.createURL(path);
 
+const clubWebUrl = String(Constants.expoConfig?.extra?.clubWebUrl ?? "");
+configureThreadLinks(clubWebUrl);
 const appLinking = {
-  prefixes: buildAppLinkingPrefixes(createAppUrl, DEFAULT_HOSTED_APP_URL),
+  prefixes: buildAppLinkingPrefixes(createAppUrl, clubWebUrl),
   config: { initialRouteName: "Home" },
   filter: (url: string) => shouldHandleAppLink(url),
   getInitialURL: async () =>

@@ -31,8 +31,8 @@ it.effect("Club 在各平台使用独立 profile 并保留已有 T3 状态文件
         isDevelopment: true,
         platform,
       });
-      assert.equal(destination, path.join(directory, "club"), platform);
-      assert.equal(development, path.join(directory, "club-dev"), platform);
+      assert.equal(destination, path.join(directory, "club-community"), platform);
+      assert.equal(development, path.join(directory, "club-community-dev"), platform);
       assert.isFalse(yield* fs.exists(path.join(destination, "Local State")), platform);
       const isolatedDir = path.join(directory, "isolated", "..", "isolated-profile");
       const isolated = yield* resolveUserDataPath({

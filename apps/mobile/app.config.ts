@@ -2,6 +2,7 @@
 import * as NodeCrypto from "node:crypto";
 import type { ExpoConfig } from "expo/config";
 
+import { resolveClubWebUrl } from "../../packages/shared/src/url.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
 type AppVariant = "development" | "preview" | "production";
@@ -147,6 +148,14 @@ const config: ExpoConfig = {
       "keychain-access-groups": [`$(AppIdentifierPrefix)${iosBundleIdentifier}`],
     },
     infoPlist: {
+      // Keep Expo's own links on the variant scheme while accepting shared Club links.
+      ...(variant.scheme === "club"
+        ? {}
+        : {
+            CFBundleURLTypes: [
+              { CFBundleURLSchemes: [variant.scheme, "club", iosBundleIdentifier] },
+            ],
+          }),
       UISupportedInterfaceOrientations: [
         "UIInterfaceOrientationPortrait",
         "UIInterfaceOrientationLandscapeLeft",
@@ -178,6 +187,17 @@ const config: ExpoConfig = {
   android: {
     icon: CLUB_IOS_ICON,
     package: variant.androidPackage,
+    ...(variant.scheme === "club"
+      ? {}
+      : {
+          intentFilters: [
+            {
+              action: "VIEW",
+              category: ["BROWSABLE", "DEFAULT"],
+              data: [{ scheme: "club", host: "threads" }],
+            },
+          ],
+        }),
     ...(androidVersionCode === undefined ? {} : { versionCode: androidVersionCode }),
     ...(repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE
       ? { googleServicesFile: repoEnv.T3CODE_ANDROID_GOOGLE_SERVICES_FILE }
@@ -330,6 +350,7 @@ const config: ExpoConfig = {
   ],
   extra: {
     clubHubUrl: serviceUrl,
+    clubWebUrl: resolveClubWebUrl(repoEnv.CLUB_WEB_URL),
     clubStorageScope: serviceUrl
       ? NodeCrypto.createHash("sha256").update(serviceUrl).digest("hex").slice(0, 24)
       : "local",

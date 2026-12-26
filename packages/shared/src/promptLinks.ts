@@ -210,7 +210,7 @@ export function buildNewThreadLink(input: {
   return url.toString();
 }
 
-const APP_SCHEME = /^(?:t3code(?:-[a-z]+)?|club):$/;
+const APP_SCHEME = /^(?:t3code(?:-[a-z]+)?|club(?:-dev|-preview)?):$/;
 const THREAD_PATH = /^\/([^/]+)\/([^/]+)\/?$/;
 
 function hostedPromptPath(url: URL, appUrl: string): string | null {

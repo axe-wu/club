@@ -4,8 +4,43 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildIsolatedDesktopEnv, createIsolatedDesktopDirs } from "./desktop-launch.ts";
+import { resolveClubHome } from "./club-home.ts";
 
 describe("desktop-launch isolation invariants", () => {
+  it("partitions a custom home without moving a previously bound or local profile", () => {
+    const { rootDir } = createIsolatedDesktopDirs("club-home-");
+    const home = NodePath.join(rootDir, "personal");
+    const service = "https://service.example.org";
+    try {
+      const local = resolveClubHome(home, "");
+      const team = resolveClubHome(home, service);
+      expect(local).toBe(NodePath.join(home, "local"));
+      expect(team).toBe(NodePath.join(home, "caf1c5e5e25e22b5"));
+      expect(resolveClubHome(home, service + "/")).toBe(team);
+      expect(resolveClubHome(home, "https://SERVICE.example.org:443/")).toBe(team);
+      expect(resolveClubHome(home, service + "/other")).not.toBe(team);
+
+      const legacy = NodePath.join(home, "userdata");
+      NodeFS.mkdirSync(legacy, { recursive: true });
+      expect(resolveClubHome(home, "")).toBe(home);
+      expect(resolveClubHome(home, service)).toBe(team);
+      NodeFS.writeFileSync(
+        NodePath.join(legacy, "club-owner.json"),
+        JSON.stringify({ hubUrl: service, userId: "owner" }),
+      );
+      expect(resolveClubHome(home, service)).toBe(home);
+      expect(resolveClubHome(home, "")).toBe(local);
+      expect(resolveClubHome(home, service + "/other")).not.toBe(home);
+      const owner = NodePath.join(legacy, "club-owner.json");
+      NodeFS.writeFileSync(owner, "{");
+      expect(resolveClubHome(home, service)).toBe(team);
+      expect(resolveClubHome(home, "")).toBe(local);
+      expect(NodeFS.readFileSync(owner, "utf8")).toBe("{");
+    } finally {
+      NodeFS.rmSync(rootDir, { recursive: true, force: true });
+    }
+  });
+
   it("isolates Club state and userData while preserving real HOME, blocking V1 import, and stripping inherited dev/Hub env", () => {
     const dirs = createIsolatedDesktopDirs("t3-desktop-launch-test-");
     try {

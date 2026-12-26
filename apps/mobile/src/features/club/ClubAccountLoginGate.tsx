@@ -1,3 +1,5 @@
+import { readHashParams } from "@t3tools/shared/remote";
+import { parseUrl } from "@t3tools/shared/url";
 import { useGT } from "gt-react-native";
 import { type ReactNode, useRef, useState } from "react";
 import {
@@ -12,6 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
+import { Notice } from "../../components/ui/Notice";
+import { OverlayPortal } from "../../components/ui/OverlayPortal";
 import { ClubNativeText as Text, ClubTextInput } from "./ClubText";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useWorkspaceEnvironments, useConnectionsReady } from "../../state/workspace";
@@ -114,51 +118,67 @@ export function ClubAccountLoginGate({ children }: { readonly children: ReactNod
   const local = !account.hubUrl;
   const pair = async (raw: string) => {
     if (live.current) return;
-    live.current = true;
     setScan(false);
+    const url = parseUrl(raw);
+    if (
+      !url ||
+      !["https:", "http:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.pathname !== "/pair" ||
+      !readHashParams(url).get("token")?.trim()
+    ) {
+      setError(gt("Check the address and pairing code."));
+      return;
+    }
+    live.current = true;
     setBusy(true);
     setError("");
-    try {
-      const url = new URL(raw);
-      if (
-        !["https:", "http:"].includes(url.protocol) ||
-        url.username ||
-        url.password ||
-        !new URLSearchParams(url.hash.slice(1)).get("token") ||
-        url.pathname !== "/pair"
-      )
-        throw new Error();
-      const result = await pairEnvironment(url.href);
-      if (!result.ok) setError(result.error ?? gt("Couldn't connect. Try again."));
-    } catch {
-      setError(gt("Check the address and pairing code."));
-    } finally {
-      setBusy(false);
-      live.current = false;
-    }
+    const result = await pairEnvironment(url.href).catch(() => null);
+    setBusy(false);
+    live.current = false;
+    if (!result?.ok) setError(result?.error ?? gt("Couldn't connect. Try again."));
   };
   const login = async () => {
     setError("");
-    try {
-      const outcome = await account.signInAndConnect(
-        readClubSavedEnvironments,
-        connectClubComputerPairingUrl,
-        { username: username.trim(), password, ...(register ? { inviteCode: invite.trim() } : {}) },
-      );
-      if (outcome.ok) {
-        setPassword("");
-        setInvite("");
-        presentClubAuthOutcome(outcome);
-      } else setError(outcome.message ?? gt("Couldn't connect. Try again."));
-    } catch {
-      setError(gt("Couldn't connect. Try again."));
+    const outcome = await account
+      .signInAndConnect(readClubSavedEnvironments, connectClubComputerPairingUrl, {
+        username: username.trim(),
+        password,
+        ...(register ? { inviteCode: invite.trim() } : {}),
+      })
+      .catch(() => null);
+    if (!outcome?.ok) {
+      setError(outcome?.message ?? gt("Couldn't connect. Try again."));
+      return;
     }
+    setPassword("");
+    setInvite("");
+    presentClubAuthOutcome(outcome);
   };
-  if (
-    !waiting &&
-    (SHOWCASE_ENABLED || account.session || (local && ready && environments.length > 0))
-  ) {
-    return children;
+  if (SHOWCASE_ENABLED || account.session || (local && ready && environments.length > 0)) {
+    return (
+      <>
+        {children}
+        {waiting ? (
+          <OverlayPortal>
+            <View style={{ position: "absolute", top: insets.top + 56, left: 16, right: 16 }}>
+              <Notice
+                floating
+                message={[
+                  waiting.computerName,
+                  gt("Confirm this code on your computer"),
+                  waiting.code,
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+                onDismiss={waiting.dismiss}
+              />
+            </View>
+          </OverlayPortal>
+        ) : null}
+      </>
+    );
   }
   const field = (label: string, value: string, update: (text: string) => void, secure = false) => (
     <ClubTextInput
@@ -201,12 +221,12 @@ export function ClubAccountLoginGate({ children }: { readonly children: ReactNod
         <View style={styles.content}>
           <ClubBrandMark />
           <Text style={[styles.title, { color: palette.ink }]}>{CLUB_BRAND}</Text>
-          {waiting ? (
+          {waiting && local ? (
             <>
               <Text style={[styles.subtitle, { color: palette.muted }]}>
                 {gt("Confirm this code on your computer")}
               </Text>
-              <Text style={[styles.title, { color: palette.ink }]}>{waiting}</Text>
+              <Text style={[styles.title, { color: palette.ink }]}>{waiting.code}</Text>
             </>
           ) : account.loading || !ready ? (
             <AppActivityIndicator />

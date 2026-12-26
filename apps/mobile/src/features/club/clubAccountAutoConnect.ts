@@ -693,13 +693,11 @@ export async function connectClubComputerPairingUrl(
         targetBase !== null &&
         activeHubBase !== null &&
         targetBase.toLowerCase().startsWith(`${activeHubBase.toLowerCase()}/api/hub/relay/`);
-      const outcome = deps?.pairImpl
-        ? await pairImpl(pairingUrl, expectedEnvironmentId)
-        : await pairEnvironment(
-            pairingUrl,
-            expectedEnvironmentId,
-            isVerifiedClubHubRelay ? { clubHubRelay: true } : undefined,
-          );
+      const outcome = await pairImpl(pairingUrl, expectedEnvironmentId, {
+        clubHubRelay: isVerifiedClubHubRelay,
+        computerName: context?.computerName,
+        isCurrent,
+      });
       if (!isCurrent()) {
         if (outcome.ok && targetBase) {
           const rolledBack = await removeRouteImpl(expectedEnvironmentId, targetBase).catch(
@@ -1006,9 +1004,14 @@ export async function runInteractiveClubComputerSync(input: {
 }): Promise<void> {
   await purgeObsoleteClubRoutes().catch(() => undefined);
   const sessionAtPrompt = getCurrentClubSession();
+  const stillCurrent = () => {
+    const now = getCurrentClubSession();
+    return sessionAtPrompt?.hubUrl === now?.hubUrl && sessionAtPrompt?.token === now?.token;
+  };
   const outcome = await input.refreshComputers(
     input.filterCandidate ? { filterCandidate: input.filterCandidate } : undefined,
   );
+  if (!stillCurrent()) return;
   if (outcome.error) {
     if (!input.silentNoChange) {
       input.alert(m(msg("Couldn't sync machines")), outcome.error);
@@ -1043,19 +1046,12 @@ export async function runInteractiveClubComputerSync(input: {
       cancelText: m(msg("Keep existing connections")),
       onConfirm: () => {
         void (async () => {
-          if (sessionAtPrompt) {
-            const latest = getCurrentClubSession();
-            if (
-              !latest ||
-              latest.user.id !== sessionAtPrompt.user.id ||
-              latest.hubUrl !== sessionAtPrompt.hubUrl
-            ) {
-              input.alert(
-                m(msg("Account changed")),
-                m(msg("Your Club sign-in changed, so the connections weren't replaced.")),
-              );
-              return;
-            }
+          if (!stillCurrent()) {
+            input.alert(
+              m(msg("Account changed")),
+              m(msg("Your Club sign-in changed, so the connections weren't replaced.")),
+            );
+            return;
           }
           const retry = await input.refreshComputers({
             replaceExistingSameRoutes: approvedRoutes,
@@ -1068,6 +1064,7 @@ export async function runInteractiveClubComputerSync(input: {
               );
             },
           });
+          if (!stillCurrent()) return;
           if (retry.error) {
             input.alert(m(msg("Relink failed")), retry.error);
             return;
